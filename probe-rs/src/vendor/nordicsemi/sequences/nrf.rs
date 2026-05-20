@@ -5,11 +5,11 @@ use crate::{
         ArmDebugInterface, ArmError, FullyQualifiedApAddress,
         dp::DpAddress,
         memory::ArmMemoryInterface,
-        sequences::{ArmDebugSequence, ArmDebugSequenceError},
+        sequences::{ArmDebugSequence, ArmDebugSequenceError, DebugEraseSequence},
     },
     session::MissingPermissions,
 };
-use std::fmt::Debug;
+use std::{fmt::Debug, sync::Arc, time::Duration};
 
 pub trait Nrf: Sync + Send + Debug {
     /// Returns the ahb_ap and ctrl_ap of every core
@@ -34,6 +34,10 @@ pub trait Nrf: Sync + Send + Debug {
     /// Defaults to false. For implementors, make sure to override this method if a reset is required.
     fn requires_soft_reset_after_erase(&self) -> bool {
         false
+    }
+
+    fn debug_erase_sequence(&self) -> Option<Arc<dyn DebugEraseSequence>> {
+        None
     }
 }
 
@@ -62,14 +66,19 @@ fn erase_all(
 
     arm_interface.write_raw_ap_register(ap_address, ERASEALL, 1)?;
 
-    while arm_interface.read_raw_ap_register(ap_address, ERASEALLSTATUS)? != 0 {}
+    while arm_interface.read_raw_ap_register(ap_address, ERASEALLSTATUS)? != 0 {
+        // Avoid hammering the CTRL-AP while the NVMC is busy. Tight polling can
+        // make nRF91x1 mass erase dramatically slower on some probes/transports.
+        std::thread::sleep(Duration::from_millis(5));
+    }
 
     if reset_after_erase {
         tracing::debug!("Performing a soft reset after erase operation");
 
+        std::thread::sleep(Duration::from_millis(10));
         arm_interface.write_raw_ap_register(ap_address, RESET, 1)?;
         arm_interface.write_raw_ap_register(ap_address, RESET, 0)?;
-        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::thread::sleep(Duration::from_millis(200));
 
         tracing::debug!("Soft reset complete");
     }
@@ -108,6 +117,10 @@ fn set_network_core_running(interface: &mut dyn ArmMemoryInterface) -> Result<()
 }
 
 impl<T: Nrf> ArmDebugSequence for T {
+    fn debug_erase_sequence(&self) -> Option<Arc<dyn DebugEraseSequence>> {
+        Nrf::debug_erase_sequence(self)
+    }
+
     fn debug_device_unlock(
         &self,
         interface: &mut dyn ArmDebugInterface,
@@ -137,6 +150,10 @@ impl<T: Nrf> ArmDebugSequence for T {
                 permissions,
                 self.requires_soft_reset_after_erase(),
             )?;
+
+            if self.requires_soft_reset_after_erase() {
+                return Err(ArmError::ReAttachRequired);
+            }
 
             if !self.is_core_unlocked(interface, core_ahb_ap_address, core_ctrl_ap_address)? {
                 tracing::warn!("Core is still locked after erase operation. Retrying");

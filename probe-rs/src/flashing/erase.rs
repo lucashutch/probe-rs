@@ -25,6 +25,26 @@ pub fn erase_all(
 ) -> Result<(), FlashError> {
     tracing::debug!("Erasing all...");
 
+    if session.has_sequence_erase_all() {
+        progress.add_progress_bar(ProgressOperation::Erase, None);
+        progress.initialized(Vec::new());
+        progress.started_erasing();
+
+        let result = session
+            .sequence_erase_all()
+            .map_err(|e| FlashError::ChipEraseFailed {
+                source: Box::new(e),
+            });
+
+        if result.is_ok() {
+            progress.finished_erasing();
+        } else {
+            progress.failed_erasing();
+        }
+
+        return result;
+    }
+
     // TODO: this first loop is pretty much identical to FlashLoader::prepare_plan - can we simplify?
 
     let mut algos = Vec::<FlasherWithRegions>::new();
