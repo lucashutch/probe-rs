@@ -15,7 +15,7 @@ use crate::{
         Key,
         functions::{NoResponse, ProgressEventTopic, RpcContext, RpcResult, RpcSpawnContext},
     },
-    util::{flash::build_loader, rtt::client::RttClient},
+    util::{flash::build_loader_from_paths, rtt::client::RttClient},
 };
 
 #[derive(Serialize, Deserialize, Default, Schema)]
@@ -65,7 +65,7 @@ impl DownloadOptions {
 #[derive(Serialize, Deserialize, Schema)]
 pub struct BuildRequest {
     pub sessid: Key<Session>,
-    pub path: String,
+    pub paths: Vec<String>,
     pub format: FormatOptions,
     pub image_target: Option<String>,
     pub read_flasher_rtt: bool,
@@ -86,9 +86,9 @@ pub async fn build(
 ) -> BuildResponse {
     // build loader
     let mut session = ctx.session(request.sessid).await;
-    let mut loader = build_loader(
+    let mut loader = build_loader_from_paths(
         &mut session,
-        &request.path,
+        request.paths.iter().map(String::as_str),
         request.format,
         request
             .image_target

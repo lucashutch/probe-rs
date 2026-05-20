@@ -12,8 +12,9 @@ pub struct Cmd {
     #[clap(flatten)]
     pub probe_options: ProbeOptions,
 
-    /// The path to the file to be downloaded to the flash
-    pub path: PathBuf,
+    /// The paths to the files to be downloaded to the flash
+    #[arg(required = true)]
+    pub paths: Vec<PathBuf>,
 
     #[clap(flatten)]
     pub download_options: BinaryDownloadOptions,
@@ -28,7 +29,7 @@ impl Cmd {
 
         cli::flash(
             &session,
-            &self.path,
+            self.paths,
             self.format_options,
             self.download_options,
             None,

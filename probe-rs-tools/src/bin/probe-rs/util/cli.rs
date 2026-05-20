@@ -4,7 +4,7 @@ use std::fmt::Display;
 use std::future::pending;
 use std::io::Write;
 use std::time::Duration;
-use std::{future::Future, ops::DerefMut, path::Path, time::Instant};
+use std::{future::Future, ops::DerefMut, path::Path, path::PathBuf, time::Instant};
 
 use anyhow::Context;
 use libtest_mimic::{Failed, Trial};
@@ -377,7 +377,7 @@ pub async fn rtt_client(
 
 pub async fn flash(
     session: &SessionInterface,
-    path: &Path,
+    paths: Vec<PathBuf>,
     format: FormatOptions,
     download_options: BinaryDownloadOptions,
     rtt_client: Option<&mut CliRttClient>,
@@ -399,7 +399,7 @@ pub async fn flash(
 
     let loader = session
         .build_flash_loader(
-            path.to_path_buf(),
+            paths,
             format,
             image_target,
             download_options.read_flasher_rtt,

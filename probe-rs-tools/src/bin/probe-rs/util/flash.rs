@@ -5,6 +5,7 @@ use super::common_options::{BinaryDownloadOptions, LoadedProbeOptions, Operation
 use super::logging;
 
 use std::collections::HashMap;
+use std::fs::File;
 use std::time::Duration;
 use std::{path::Path, time::Instant};
 
@@ -114,8 +115,32 @@ pub fn build_loader(
     format_options: FormatOptions,
     image_instruction_set: Option<InstructionSet>,
 ) -> Result<FlashLoader, FileDownloadError> {
-    let loader = format_options.image_loader(session.target());
-    probe_rs::flashing::build_loader(session, path, loader, image_instruction_set)
+    build_loader_from_paths(session, [path], format_options, image_instruction_set)
+}
+
+/// Builds a new flash loader for the given target and paths. This
+/// will check the paths for validity and check what pages have to be
+/// flashed etc.
+pub fn build_loader_from_paths<I, P>(
+    session: &mut Session,
+    paths: I,
+    format_options: FormatOptions,
+    image_instruction_set: Option<InstructionSet>,
+) -> Result<FlashLoader, FileDownloadError>
+where
+    I: IntoIterator<Item = P>,
+    P: AsRef<Path>,
+{
+    let mut loader = session.target().flash_loader();
+
+    for path in paths {
+        let image_loader = format_options.image_loader(session.target());
+        let mut file = File::open(path).map_err(FileDownloadError::IO)?;
+
+        loader.load_image(session, &mut file, image_loader, image_instruction_set)?;
+    }
+
+    Ok(loader)
 }
 
 #[derive(Default)]

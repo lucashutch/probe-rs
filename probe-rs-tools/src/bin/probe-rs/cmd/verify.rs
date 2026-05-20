@@ -37,7 +37,7 @@ impl Cmd {
         };
         let loader = session
             .build_flash_loader(
-                self.path.to_path_buf(),
+                vec![self.path.to_path_buf()],
                 self.format_options,
                 None,
                 self.read_flasher_rtt,

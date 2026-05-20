@@ -478,12 +478,15 @@ impl SessionInterface {
 
     pub async fn build_flash_loader(
         &self,
-        mut path: PathBuf,
+        paths: Vec<PathBuf>,
         mut format: FormatOptions,
         image_target: Option<String>,
         read_flasher_rtt: bool,
     ) -> anyhow::Result<BuildResult> {
-        path = self.client.upload_file(&path).await?;
+        let mut uploaded_paths = Vec::with_capacity(paths.len());
+        for path in paths {
+            uploaded_paths.push(self.client.upload_file(&path).await?.display().to_string());
+        }
 
         if let Some(ref mut idf_bootloader) = format.idf_options.idf_bootloader {
             *idf_bootloader = self
@@ -506,7 +509,7 @@ impl SessionInterface {
         self.client
             .send_resp::<BuildEndpoint, _>(&BuildRequest {
                 sessid: self.sessid,
-                path: path.display().to_string(),
+                paths: uploaded_paths,
                 format,
                 image_target,
                 read_flasher_rtt,

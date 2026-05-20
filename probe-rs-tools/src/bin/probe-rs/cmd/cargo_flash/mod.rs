@@ -181,7 +181,7 @@ async fn main_try(client: &mut RpcClient, opt: CliOptions) -> Result<(), Operati
 
     cli::flash(
         &session,
-        &path,
+        vec![path],
         opt.format_options,
         opt.download_options,
         None,

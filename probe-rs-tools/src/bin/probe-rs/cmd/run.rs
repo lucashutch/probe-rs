@@ -260,7 +260,7 @@ impl Cmd {
         // Flash firmware
         let boot_info = cli::flash(
             &session,
-            &self.path,
+            vec![self.path.clone()],
             self.format_options,
             self.download_options,
             Some(&mut rtt_client),

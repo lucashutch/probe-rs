@@ -142,7 +142,7 @@ impl Cli {
 
     fn elf(&self) -> Option<PathBuf> {
         match self.subcommand {
-            Subcommand::Download(ref cmd) => Some(cmd.path.clone()),
+            Subcommand::Download(ref cmd) => cmd.paths.first().cloned(),
             Subcommand::Run(ref cmd) => Some(cmd.path.clone()),
             Subcommand::Attach(ref cmd) => cmd.path.clone(),
             Subcommand::Verify(ref cmd) => Some(cmd.path.clone()),
